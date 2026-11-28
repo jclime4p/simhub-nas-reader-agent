@@ -1,0 +1,11 @@
+/build/
+*.class
+*.jar
+/data/
+/patches/
+*.db
+*.db-wal
+*.db-shm
+*.key
+*.p12
+.env

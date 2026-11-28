@@ -1,0 +1,160 @@
+# SIMHub Reader Agent
+
+> 面向 SIMHub NAS 1.1.4 的非官方、实验性 Java Agent：通过 Docker 环境变量配置活动读卡器数量，无需覆盖原始应用 JAR 或重新构建官方镜像。
+
+[English README](README_EN.md) · [技术分析（analysis.md）](analysis.md) · [测试报告（report.md）](report.md)
+
+## 项目背景
+
+SIMHub NAS 是一款支持 USB CCID 读卡器等设备的 SIM 卡管理服务。官方 1.1.4 版本的设备筛选逻辑采用固定的两台活动设备上限。在多 SIM 卡管理场景中，即使 Docker 已映射全部 USB 设备，更多读卡器仍可能等待名额。
+
+本项目提供一个独立 Java Agent，在目标类加载时调整设备筛选方法中的容量常量，并通过自定义环境变量 `SIMHUB_MAX_READERS` 设置数量。项目仅包含独立插件源码及测试代码，不分发 SIMHub 原始 JAR、官方镜像或用户数据。
+
+**非官方项目。** 本项目并非 SIMHub 开发者发布或背书的产品。请仅在获得相应授权、符合上游软件许可条款的环境中使用。插件不以修改授权验证为目的，也不提供或替代官方授权。
+
+## 功能与兼容性
+
+- 通过 `SIMHUB_MAX_READERS` 设置设备筛选容量，接受整数 2–16，默认 2。
+- 使用 Gradle 启动脚本已有的 `SIMHUB_NAS_OPTS` 加载 Agent。
+- 仅匹配指定类、方法签名及类文件 SHA-256，并检查指令替换数量。
+- 保留原来的设备排序、活动设备优先保留及补位逻辑。
+- 不覆盖官方 JAR，不需要修改原镜像；可通过移除 Agent 配置回退。
+- 不读取 SIM 卡密钥、短信、数据库或网络流量。
+
+| 项目 | 状态 |
+| --- | --- |
+| 上游版本 | SIMHub NAS 1.1.4（仅匹配本项目记录的类文件哈希） |
+| Java | OpenJDK 21（已验证） |
+| 部署方式 | Docker Compose / 群晖 Container Manager |
+| 自动化测试 | 2、4、8、16 容量及无效值回退均通过 |
+| 实机部署 | 项目发起者反馈成功；具体设备数及长期稳定性待补充 |
+
+> 2–16 是 Agent 接受的参数范围，不代表官方承诺的硬件容量或已验证的实际并发数量。其他版本及架构尚未完成实机验证。
+
+## 快速开始
+
+### 1. 准备插件
+
+从 [GitHub Release v1.0.0](https://github.com/jclime4p/simhub-nas-reader-agent/releases/tag/v1.0.0) 获取 `simhub-reader-agent-1.1.4.jar`，或使用下文的源码构建方法。`v1.0.0` 是 Agent 的发行版本，JAR 文件名中的 `1.1.4` 是适配的 SIMHub NAS 版本。
+
+群晖示例：
+
+```bash
+mkdir -p /volume3/docker/SIMHub/patches
+```
+
+将 Agent JAR 上传至该目录。已有 `/volume3/docker/SIMHub/data` 不需要迁移或清空。修改部署前建议备份数据目录及原始 Compose 配置，备份数据库时使用应用支持的一致性备份方式，或在服务停止后备份。
+
+### 2. 修改 Compose 配置
+
+下面以群晖 NAS、4 台活动设备的筛选容量为例。其他主机请替换为自己的目录。已有服务的其余配置应按原部署保留。
+
+```yaml
+services:
+  simhub:
+    image: ghcr.io/maow318/simhub-docker:1.1.4
+    platform: linux/amd64
+    pull_policy: missing
+    container_name: simhub-nas
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - /volume3/docker/SIMHub/data:/data
+      - /dev/bus/usb:/dev/bus/usb
+      - /volume3/docker/SIMHub/patches:/patches:ro
+    device_cgroup_rules:
+      - "c 189:* rmw"
+    environment:
+      TZ: "${TZ:-UTC}"
+      SIMHUB_MAX_READERS: "4"
+      SIMHUB_NAS_OPTS: >-
+        --add-exports=java.base/jdk.internal.org.objectweb.asm=ALL-UNNAMED
+        -javaagent:/patches/simhub-reader-agent-1.1.4.jar
+```
+
+`SIMHUB_MAX_READERS` 是本插件提供的变量，并非官方原生配置。`SIMHUB_NAS_OPTS` 是上游启动脚本读取的 JVM 参数变量；两个 JVM 参数用于开放 Agent 所用的 JDK 内部 ASM 包以及加载 Agent。若原本已设置 `SIMHUB_NAS_OPTS`，应合并原有选项而不是直接覆盖。
+
+建议从 4 开始验证，再按需增加数量。无需新增 `privileged: true`。USB 目录映射本身权限范围较大，请仅在可信主机上使用。
+
+### 3. 重新创建容器
+
+在群晖 Container Manager 中更新项目并重新部署，或在 Compose 文件所在目录执行：
+
+```bash
+docker compose up -d --force-recreate simhub
+```
+
+单纯 `docker restart` 不会将新环境变量和挂载写入现有容器。重新创建期间 SIMHub 服务及卡片连接会短暂中断。
+
+### 4. 验证
+
+```bash
+docker logs simhub-nas 2>&1 | grep -F '[simhub-reader-agent]'
+```
+
+预期输出（容量 4）：
+
+```text
+[simhub-reader-agent] Waiting for version-matched device selection class.
+[simhub-reader-agent] Device selection capacity configured: 4
+```
+
+第二行表示目标类转换成功，而不是证明四台物理读卡器均已正常工作。请接入额外读卡器并在界面确认各设备状态，再分别测试 SIM 鉴权、IMS 注册及实际短信收发。
+
+## 参数与故障排查
+
+| 情况 | 行为或处理 |
+| --- | --- |
+| 变量未设置、为空或为 2 | 保留默认容量 2 |
+| 变量为 3–16 的整数 | 对匹配的目标类应用对应容量 |
+| 非整数、小于 2 或大于 16 | 输出 Invalid 日志并保留原始逻辑 |
+| 目标类哈希不符 | 输出 Target hash mismatch，不修改该类 |
+| 指令数量不符或转换内部异常 | 输出相应日志并保留原始类 |
+| 仅出现 Waiting 日志 | 尚未确认目标类已转换；检查上游版本、类加载及启动日志 |
+| JVM 启动失败 | 检查 JAR 挂载路径、Java 版本及启动参数；必要时立即回退 |
+| 仍出现写死的上限 2 提示文字 | Agent 未修改上游提示文本，应以转换日志和实际活动设备状态为准 |
+
+注意：Agent 的类转换失败回退机制不能覆盖 JVM 找不到 Agent JAR、Agent 无法初始化等启动错误。
+
+## 回退方法
+
+从 Compose 中移除本项目新增的 `SIMHUB_MAX_READERS`、`-javaagent` 和对应 `--add-exports` 参数；如果 `SIMHUB_NAS_OPTS` 没有其他用途，可删除整个变量。再移除 `/patches` 挂载（可选），重新创建容器。
+
+原应用 JAR 未被覆盖，因此无需恢复官方程序文件。若曾有超过两台活动设备，回退后上游仍按其原始容量选择设备；这不等于自动回退所有应用运行期间产生的数据变更。
+
+## 从源码构建
+
+在安装 JDK 21 的环境中运行：
+
+```bash
+sh build.sh
+```
+
+输出：`build/simhub-reader-agent-1.1.4.jar`。
+
+源码使用 JDK 内部 ASM API，不需要额外下载 ASM 依赖，但此 API 不属于稳定的公共 Java API，不能假定未来的 JDK 版本仍兼容。
+
+## 仓库结构
+
+```text
+.
+├── README.md
+├── README_EN.md
+├── analysis.md
+├── report.md
+├── build.sh
+├── src/
+│   └── SimHubReaderAgent.java
+├── tests/
+│   └── SelectionTest.java
+├── .gitattributes
+└── .gitignore
+```
+
+## 反馈与维护
+
+提交 Issue 时建议提供上游镜像版本、Java 版本、读卡器型号、设置数量、实际活动数量及脱敏后的 Agent 日志。请勿上传手机号、IMSI、ICCID、短信内容、授权信息、数据库、密钥或 TLS 证书私钥。
+
+本项目目前仅对指定 1.1.4 构建进行适配，不承诺后续版本兼容、真实硬件容量或持续在线能力。升级上游前请先确认是否已有官方扩容支持及本 Agent 的兼容性。
+
+上游项目：[maow318/simhub-docker](https://github.com/maow318/simhub-docker)。独立插件源码的开源许可由本仓库维护者明确选择；上游软件仍适用其自身许可。本仓库不声明拥有上游软件的版权或再分发权。

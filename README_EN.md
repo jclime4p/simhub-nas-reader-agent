@@ -1,0 +1,47 @@
+# SIMHub Reader Agent
+
+[简体中文](README.md) · [Technical analysis (Chinese)](analysis.md) · [Test report (Chinese)](report.md)
+
+An unofficial, experimental Java Agent that makes the active reader limit configurable in SIMHub NAS 1.1.4. It adjusts device selection when the JVM loads a class that matches the tested build and preserves the existing reader ordering and priority rules. It runs alongside the original Docker image and application JAR.
+
+## Compatibility
+
+- **SIMHub NAS:** 1.1.4, with the target class SHA-256 documented in the technical analysis.
+- **Java:** OpenJDK 21.
+- **Capacity:** `SIMHUB_MAX_READERS` accepts integers from 2 through 16 and defaults to 2. An invalid value or unexpected target class keeps the original limit.
+- **Validation:** The automated tests exercise reader selection using synthetic IDs. The test report describes the Synology deployment feedback and remaining hardware verification.
+
+## Install with Docker Compose
+
+1. Download `simhub-reader-agent-1.1.4.jar` from [GitHub Release v1.0.0](https://github.com/jclime4p/simhub-nas-reader-agent/releases/tag/v1.0.0). The release tag identifies the Agent version and the JAR filename identifies the supported SIMHub NAS version.
+2. Place the JAR in a directory on your Docker host, such as `/volume3/docker/SIMHub/patches` on a Synology NAS.
+3. Add the mount and environment variables below to your existing SIMHub service. Keep your existing volumes, USB device mappings, and other JVM options. Adjust the host path and reader count for your setup.
+
+   ```yaml
+   services:
+     simhub:
+       volumes:
+         - /volume3/docker/SIMHub/patches:/patches:ro
+       environment:
+         SIMHUB_MAX_READERS: "4"
+         SIMHUB_NAS_OPTS: >-
+           --add-exports=java.base/jdk.internal.org.objectweb.asm=ALL-UNNAMED
+           -javaagent:/patches/simhub-reader-agent-1.1.4.jar
+   ```
+
+4. Recreate the service from the Compose directory or redeploy it in Synology Container Manager.
+
+   ```sh
+   docker compose up -d --force-recreate simhub
+   docker compose logs simhub | grep -F '[simhub-reader-agent]'
+   ```
+
+   For the example configuration, look for `Device selection capacity configured: 4`. Then check that the expected readers are active in SIMHub. If the Agent reports `Target hash mismatch`, consult the technical analysis to identify the supported build.
+
+## Roll back
+
+Remove `SIMHUB_MAX_READERS` and this Agent's `-javaagent` and `--add-exports` options from `SIMHUB_NAS_OPTS`, keeping any options your deployment already used. Remove the `/patches` mount if it is no longer needed, then recreate the service.
+
+## Build from source
+
+Run `sh build.sh` with JDK 21. The output is `build/simhub-reader-agent-1.1.4.jar`. The build uses the JDK's internal ASM API.
