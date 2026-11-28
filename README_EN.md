@@ -45,3 +45,7 @@ Remove `SIMHUB_MAX_READERS` and this Agent's `-javaagent` and `--add-exports` op
 ## Build from source
 
 Run `sh build.sh` with JDK 21. The output is `build/simhub-reader-agent-1.1.4.jar`. The build uses the JDK's internal ASM API.
+
+## Acknowledgments
+
+Thanks to SIMHub author [maow318](https://github.com/maow318) for building and maintaining SIMHub NAS.

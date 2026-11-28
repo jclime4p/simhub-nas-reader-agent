@@ -158,3 +158,7 @@ sh build.sh
 本项目目前仅对指定 1.1.4 构建进行适配，不承诺后续版本兼容、真实硬件容量或持续在线能力。升级上游前请先确认是否已有官方扩容支持及本 Agent 的兼容性。
 
 上游项目：[maow318/simhub-docker](https://github.com/maow318/simhub-docker)。独立插件源码的开源许可由本仓库维护者明确选择；上游软件仍适用其自身许可。本仓库不声明拥有上游软件的版权或再分发权。
+
+## 致谢
+
+感谢 SIMHub 作者 [maow318](https://github.com/maow318) 开发并维护 SIMHub NAS。
