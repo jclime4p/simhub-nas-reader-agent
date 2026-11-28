@@ -14,26 +14,38 @@ An unofficial, experimental Java Agent that makes the active reader limit config
 ## Install with Docker Compose
 
 1. Download `simhub-reader-agent-1.1.4.jar` from [GitHub Release v1.0.0](https://github.com/jclime4p/simhub-nas-reader-agent/releases/tag/v1.0.0). The release tag identifies the Agent version and the JAR filename identifies the supported SIMHub NAS version.
-2. Place the JAR in a directory on your Docker host, such as `/volume3/docker/SIMHub/patches` on a Synology NAS.
-3. Add the mount and environment variables below to your existing SIMHub service. Keep your existing volumes, USB device mappings, and other JVM options. Adjust the host path and reader count for your setup.
+2. On the Docker host, run `mkdir -p patches` in the directory containing your Compose file. Put the JAR at `patches/simhub-reader-agent-1.1.4.jar`.
+3. Use the following example for a fresh install on x86-64 Linux or a Synology NAS with that architecture. `./data` and `./patches` are relative to the Compose file's project directory.
+
+   **For an existing SIMHub deployment, keep the current `/data` mount and USB configuration.** Add `./patches:/patches:ro` and the two Agent environment variables to the existing service. If `SIMHUB_NAS_OPTS` already has a value, append the two JVM options to it. Back up your data and Compose configuration before editing.
 
    ```yaml
    services:
      simhub:
+       image: ghcr.io/maow318/simhub-docker:1.1.4
+       platform: linux/amd64
+       pull_policy: missing
+       restart: unless-stopped
+       network_mode: host
        volumes:
-         - /volume3/docker/SIMHub/patches:/patches:ro
+         - ./data:/data
+         - /dev/bus/usb:/dev/bus/usb
+         - ./patches:/patches:ro
+       device_cgroup_rules:
+         - "c 189:* rmw"
        environment:
+         TZ: "${TZ:-UTC}"
          SIMHUB_MAX_READERS: "4"
          SIMHUB_NAS_OPTS: >-
            --add-exports=java.base/jdk.internal.org.objectweb.asm=ALL-UNNAMED
            -javaagent:/patches/simhub-reader-agent-1.1.4.jar
    ```
 
-4. Recreate the service from the Compose directory or redeploy it in Synology Container Manager.
+4. Recreate the service from the Compose directory or redeploy it in Synology Container Manager. If your existing service uses a different name, replace `simhub` in both commands.
 
    ```sh
    docker compose up -d --force-recreate simhub
-   docker compose logs simhub | grep -F '[simhub-reader-agent]'
+   docker compose logs --no-log-prefix simhub 2>&1 | grep -F '[simhub-reader-agent]'
    ```
 
    For the example configuration, look for `Device selection capacity configured: 4`. Then check that the expected readers are active in SIMHub. If the Agent reports `Target hash mismatch`, consult the technical analysis to identify the supported build.

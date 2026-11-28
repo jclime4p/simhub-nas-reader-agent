@@ -37,17 +37,19 @@ SIMHub NAS 是一款支持 USB CCID 读卡器等设备的 SIM 卡管理服务。
 
 从 [GitHub Release v1.0.0](https://github.com/jclime4p/simhub-nas-reader-agent/releases/tag/v1.0.0) 获取 `simhub-reader-agent-1.1.4.jar`，或使用下文的源码构建方法。`v1.0.0` 是 Agent 的发行版本，JAR 文件名中的 `1.1.4` 是适配的 SIMHub NAS 版本。
 
-群晖示例：
+在 Docker 宿主机上，进入存放 Compose 文件的目录，创建插件目录：
 
 ```bash
-mkdir -p /volume3/docker/SIMHub/patches
+mkdir -p patches
 ```
 
-将 Agent JAR 上传至该目录。已有 `/volume3/docker/SIMHub/data` 不需要迁移或清空。修改部署前建议备份数据目录及原始 Compose 配置，备份数据库时使用应用支持的一致性备份方式，或在服务停止后备份。
+将 Agent JAR 放到 `patches/simhub-reader-agent-1.1.4.jar`。
 
 ### 2. 修改 Compose 配置
 
-下面以群晖 NAS、4 台活动设备的筛选容量为例。其他主机请替换为自己的目录。已有服务的其余配置应按原部署保留。
+以下是适用于 x86-64 架构的 Linux 主机和群晖 NAS 的完整示例，活动读卡器容量设为 4。`./data` 和 `./patches` 都相对于 Compose 文件所在的项目目录。
+
+**已有 SIMHub 部署时，保留原有的 `/data` 挂载和 USB 配置。** 只需把 `./patches:/patches:ro` 和两个 Agent 环境变量加到现有服务。若 `SIMHUB_NAS_OPTS` 已有内容，将示例中的两个 JVM 参数追加到原有选项。修改前建议备份数据和 Compose 配置。
 
 ```yaml
 services:
@@ -55,13 +57,12 @@ services:
     image: ghcr.io/maow318/simhub-docker:1.1.4
     platform: linux/amd64
     pull_policy: missing
-    container_name: simhub-nas
     restart: unless-stopped
     network_mode: host
     volumes:
-      - /volume3/docker/SIMHub/data:/data
+      - ./data:/data
       - /dev/bus/usb:/dev/bus/usb
-      - /volume3/docker/SIMHub/patches:/patches:ro
+      - ./patches:/patches:ro
     device_cgroup_rules:
       - "c 189:* rmw"
     environment:
@@ -72,7 +73,7 @@ services:
         -javaagent:/patches/simhub-reader-agent-1.1.4.jar
 ```
 
-`SIMHUB_MAX_READERS` 是本插件提供的变量，并非官方原生配置。`SIMHUB_NAS_OPTS` 是上游启动脚本读取的 JVM 参数变量；两个 JVM 参数用于开放 Agent 所用的 JDK 内部 ASM 包以及加载 Agent。若原本已设置 `SIMHUB_NAS_OPTS`，应合并原有选项而不是直接覆盖。
+`SIMHUB_MAX_READERS` 设置 Agent 的筛选容量。上游启动脚本通过 `SIMHUB_NAS_OPTS` 传入 JVM 参数，分别开放 Agent 所用的 JDK 内部 ASM 包和加载 Agent。
 
 建议从 4 开始验证，再按需增加数量。无需新增 `privileged: true`。USB 目录映射本身权限范围较大，请仅在可信主机上使用。
 
@@ -84,12 +85,14 @@ services:
 docker compose up -d --force-recreate simhub
 ```
 
+如果已有服务使用其他名称，请在部署和查看日志的命令中替换 `simhub`。
+
 单纯 `docker restart` 不会将新环境变量和挂载写入现有容器。重新创建期间 SIMHub 服务及卡片连接会短暂中断。
 
 ### 4. 验证
 
 ```bash
-docker logs simhub-nas 2>&1 | grep -F '[simhub-reader-agent]'
+docker compose logs --no-log-prefix simhub 2>&1 | grep -F '[simhub-reader-agent]'
 ```
 
 预期输出（容量 4）：
