@@ -2,20 +2,20 @@
 
 [简体中文](README.md) · [Technical analysis (Chinese)](analysis.md) · [Test report (Chinese)](report.md)
 
-An unofficial, experimental Java Agent that makes the active reader limit configurable in SIMHub NAS 1.1.4. It adjusts device selection when the JVM loads a class that matches the tested build and preserves the existing reader ordering and priority rules. It runs alongside the original Docker image and application JAR.
+An unofficial, experimental Java Agent that makes the active reader limit configurable in SIMHub NAS 1.1.4 and 1.1.5. It adjusts device selection when the JVM loads a class that matches a tested build and preserves the existing reader ordering and priority rules.
 
 ## Compatibility
 
-- **SIMHub NAS:** 1.1.4, with the target class SHA-256 documented in the technical analysis.
+- **SIMHub NAS.** The reader agent supports the verified target classes in 1.1.4 and 1.1.5.
 - **Java:** OpenJDK 21.
 - **Capacity:** `SIMHUB_MAX_READERS` accepts integers from 2 through 16 and defaults to 2. An invalid value or unexpected target class keeps the original limit.
 - **Validation:** The automated tests exercise reader selection using synthetic IDs. The test report describes the Synology deployment feedback and remaining hardware verification.
 
 ## Install with Docker Compose
 
-1. Download `simhub-reader-agent-1.1.4.jar` from [GitHub Release v1.0.0](https://github.com/jclime4p/simhub-nas-reader-agent/releases/tag/v1.0.0). The release tag identifies the Agent version and the JAR filename identifies the supported SIMHub NAS version.
-2. On the Docker host, run `mkdir -p patches` in the directory containing your Compose file. Put the JAR at `patches/simhub-reader-agent-1.1.4.jar`.
-3. Use the following example for a fresh install on x86-64 Linux or a Synology NAS with that architecture. `./data` and `./patches` are relative to the Compose file's project directory.
+1. Download the Reader Agent JAR for your SIMHub NAS version. The 1.1.5 release also includes the Call Allowlist Agent. [1.1.5 downloads](https://github.com/jclime4p/simhub-nas-reader-agent/releases/tag/v1.1.0) · [1.1.4 Reader Agent](https://github.com/jclime4p/simhub-nas-reader-agent/releases/tag/v1.0.0)
+2. On the Docker host, run `mkdir -p patches` in the directory containing your Compose file. Put the matching JAR in `patches/`.
+3. The following example uses 1.1.4 on x86-64 Linux or Synology. For 1.1.5, use the corresponding image tag and Agent filename. `./data` and `./patches` are relative to the Compose file's project directory.
 
    **For an existing SIMHub deployment, keep the current `/data` mount and USB configuration.** Add `./patches:/patches:ro` and the two Agent environment variables to the existing service. If `SIMHUB_NAS_OPTS` already has a value, append the two JVM options to it. Back up your data and Compose configuration before editing.
 
@@ -48,7 +48,7 @@ An unofficial, experimental Java Agent that makes the active reader limit config
    docker compose logs --no-log-prefix simhub 2>&1 | grep -F '[simhub-reader-agent]'
    ```
 
-   For the example configuration, look for `Device selection capacity configured: 4`. Then check that the expected readers are active in SIMHub. If the Agent reports `Target hash mismatch`, consult the technical analysis to identify the supported build.
+   For the example configuration, look for `Device selection capacity configured: 4`. Then check that the expected readers are active in SIMHub. The Agent reports when it skips a class with an unexpected hash.
 
 ## Roll back
 
@@ -56,7 +56,7 @@ Remove `SIMHUB_MAX_READERS` and this Agent's `-javaagent` and `--add-exports` op
 
 ## Build from source
 
-Run `sh build.sh` with JDK 21. The output is `build/simhub-reader-agent-1.1.4.jar`. The build uses the JDK's internal ASM API.
+Run `sh build.sh 1.1.5` with JDK 21 to generate `build/simhub-reader-agent-1.1.5.jar`. Pass `1.1.4` to build the corresponding package. The build uses the JDK's internal ASM API.
 
 ## Personal-number call allowlist
 
