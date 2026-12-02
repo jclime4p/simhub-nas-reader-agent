@@ -58,6 +58,10 @@ Remove `SIMHUB_MAX_READERS` and this Agent's `-javaagent` and `--add-exports` op
 
 Run `sh build.sh` with JDK 21. The output is `build/simhub-reader-agent-1.1.4.jar`. The build uses the JDK's internal ASM API.
 
+## Personal-number call allowlist
+
+Build the separate experimental call allowlist agent with `sh build-call-allowlist.sh 1.1.5` or pass `1.1.4` for that release. For a private deployment, enter up to three complete mainland Chinese mobile numbers in `SIMHUB_CALL_ALLOWLIST`, separated by commas. The agent initializes session state in the mounted data volume. Calls can be made one at a time without a daily limit. Signed mode accepts the number bound to its credential. The integration has passed simulated call-control and native class-loading tests. Live calls and carrier billing durations remain unverified. [Setup and compatibility notes (Chinese)](analysis-call-allowlist.md#10-114-独立-agent-接入)
+
 ## Acknowledgments
 
 Thanks to SIMHub author [maow318](https://github.com/maow318) for building and maintaining SIMHub NAS.

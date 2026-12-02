@@ -5,7 +5,8 @@ import java.util.*;
 public final class SelectionTest {
     public static void main(String[] args) throws Exception {
         int limit = Integer.parseInt(args[0]);
-        Method select = Class.forName("cc.forserein.simhub.nas.m")
+        String target = args.length > 1 ? args[1] : "cc.forserein.simhub.nas.m";
+        Method select = Class.forName(target)
             .getMethod("a", Collection.class, Collection.class);
         List<String> devices = new ArrayList<>();
         for (int i = 1; i <= 20; i++) devices.add(String.format("r%02d", i));

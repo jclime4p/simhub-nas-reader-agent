@@ -119,6 +119,12 @@ docker compose logs --no-log-prefix simhub 2>&1 | grep -F '[simhub-reader-agent]
 
 注意：Agent 的类转换失败回退机制不能覆盖 JVM 找不到 Agent JAR、Agent 无法初始化等启动错误。
 
+## 个人号码呼叫白名单
+
+独立的白名单 Agent 为指定的 SIMHub NAS 1.1.4 和 1.1.5 样本提供实验性个人号码外呼白名单。默认关闭。自用时在 Compose 的 `SIMHUB_CALL_ALLOWLIST` 填入最多三个完整的大陆手机号码，用英文逗号分隔。每日次数不限，同一时间只允许一通白名单呼叫，接通后默认 60 秒请求挂断。白名单 Agent 与读卡器 Agent 可独立构建或同时加载。
+
+使用 JDK 21 运行 `sh build-call-allowlist.sh 1.1.5`，构建 1.1.4 时将版本参数改为 `1.1.4`。自用模式首次启动时在数据卷中创建会话记录，签名凭证配置仍适用。关闭功能可将 `SIMHUB_CALL_ALLOWLIST_ENABLED` 设为 `false`，再按现有 Compose 流程重建容器。若日志显示初始化失败，检查 JAR 指纹、数据卷权限及 Java 启动参数。真实通话和运营商计费时长尚未验证。[构建、配置及回退](analysis-call-allowlist.md#10-114-独立-agent-接入) · [安全说明](SECURITY.md)
+
 ## 回退方法
 
 从 Compose 中移除本项目新增的 `SIMHUB_MAX_READERS`、`-javaagent` 和对应 `--add-exports` 参数；如果 `SIMHUB_NAS_OPTS` 没有其他用途，可删除整个变量。再移除 `/patches` 挂载（可选），重新创建容器。

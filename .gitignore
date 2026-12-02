@@ -1,6 +1,9 @@
 /build/
 *.class
 *.jar
+reference/
+/call-proof/
+/call-state/
 /data/
 /patches/
 *.db
