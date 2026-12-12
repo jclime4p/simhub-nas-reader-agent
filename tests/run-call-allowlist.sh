@@ -36,6 +36,12 @@ if [ -n "${SIMHUB_TEST_NATIVE_CLASSPATH:-}" ]; then
   java -cp "$classpath" callpolicy.Nas114IntegrationTest --mismatch "$fixture/mismatch.jar"
   java -Xverify:all "$exports" -javaagent:"$agent" -cp "$agent:$test_classes:$fixture/mismatch.jar" \
     callpolicy.Nas114IntegrationTest --blocked
+  java -cp "$classpath" callpolicy.Nas114IntegrationTest --repacked "$fixture/repacked.jar"
+  java -Xverify:all "$exports" -javaagent:"$agent" -cp "$fixture/repacked.jar:$classpath" \
+    callpolicy.Nas114IntegrationTest --loaded "$version"
+  java -cp "$classpath" callpolicy.Nas114IntegrationTest --changed-call-class "$fixture/changed.jar"
+  java -Xverify:all "$exports" -javaagent:"$agent" -cp "$fixture/changed.jar:$classpath" \
+    callpolicy.Nas114IntegrationTest --blocked
   (
     unset SIMHUB_CALL_ALLOWLIST_ENABLED SIMHUB_CALL_INSTALLATION_ID SIMHUB_CALL_OWNER_ID SIMHUB_CALL_STATE_DIR
     unset SIMHUB_CALL_VERIFICATION_KEY SIMHUB_CALL_VERIFICATION_PROOF

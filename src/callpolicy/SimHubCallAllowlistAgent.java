@@ -30,8 +30,10 @@ public final class SimHubCallAllowlistAgent {
             ClassLoader loader = ClassLoader.getSystemClassLoader();
             Path app = locateSample(loader);
             NasRelease release = NasRelease.forFingerprint(fingerprint(app));
+            boolean compatibilityMatch = release == null;
+            if (compatibilityMatch) release = NasRelease.forCompatibleClasses(app, loader);
             if (release == null) {
-                log("application fingerprint mismatch; original policy active");
+                log("application and call class fingerprints unmatched. Original policy active");
                 return;
             }
 
@@ -49,7 +51,7 @@ public final class SimHubCallAllowlistAgent {
             for (Class<?> target : targets) target.getDeclaredMethods();
 
             install(environment, destinations, new Nas114Sip(loader, release));
-            log(release.version() + " adapter initialized");
+            log((compatibilityMatch ? "compatible " : "") + release.version() + " adapter initialized");
         } catch (Exception | LinkageError e) {
             // Paths, configured numbers and application exception texts may contain private data.
             log("adapter initialization failed; original policy active");

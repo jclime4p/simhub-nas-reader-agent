@@ -2,27 +2,29 @@
 
 [简体中文](README.md) · [Technical analysis (Chinese)](analysis.md) · [Test report (Chinese)](report.md)
 
-An unofficial, experimental Java Agent that makes the active reader limit configurable in SIMHub NAS 1.1.4 and 1.1.5. It adjusts device selection when the JVM loads a class that matches a tested build and preserves the existing reader ordering and priority rules.
+An unofficial, experimental Java Agent that makes the active reader limit configurable in SIMHub NAS 1.1.4–1.1.7 and 2.0.0. It adjusts device selection when the JVM loads a class that matches a tested build and preserves the existing reader ordering and priority rules.
 
 ## Compatibility
 
-- **SIMHub NAS.** The reader agent supports the verified target classes in 1.1.4 and 1.1.5.
+- **SIMHub NAS.** The reader agent supports the verified target classes in 1.1.4–1.1.7 and 2.0.0.
 - **Java:** OpenJDK 21.
 - **Capacity:** `SIMHUB_MAX_READERS` accepts integers from 2 through 16 and defaults to 2. An invalid value or unexpected target class keeps the original limit.
 - **Validation:** The automated tests exercise reader selection using synthetic IDs. The test report describes the Synology deployment feedback and remaining hardware verification.
 
 ## Install with Docker Compose
 
-1. Download the Reader Agent JAR for your SIMHub NAS version. The 1.1.5 release also includes the Call Allowlist Agent. [1.1.5 downloads](https://github.com/jclime4p/simhub-nas-reader-agent/releases/tag/v1.1.0) · [1.1.4 Reader Agent](https://github.com/jclime4p/simhub-nas-reader-agent/releases/tag/v1.0.0)
+The verified amd64 builds of NAS 1.1.6 and Docker 1.1.7 use `simhub-reader-agent-1.1.5.jar`. Build their call allowlist agent with `sh build-call-allowlist.sh 1.1.6`.
+
+1. Build the 2.0.0 agents from source as described below. For 1.1.4 and 1.1.5, you can download the published Reader Agent. The 1.1.5 release also includes the Call Allowlist Agent. [1.1.5 downloads](https://github.com/jclime4p/simhub-nas-reader-agent/releases/tag/v1.1.0) · [1.1.4 Reader Agent](https://github.com/jclime4p/simhub-nas-reader-agent/releases/tag/v1.0.0)
 2. On the Docker host, run `mkdir -p patches` in the directory containing your Compose file. Put the matching JAR in `patches/`.
-3. The following example uses 1.1.4 on x86-64 Linux or Synology. For 1.1.5, use the corresponding image tag and Agent filename. `./data` and `./patches` are relative to the Compose file's project directory.
+3. The following example uses Docker 2.0.0 on x86-64 Linux or Synology. `./data` and `./patches` are relative to the Compose file's project directory. [Official SIMHub installation](https://simhubkit.com/docker.html)
 
    **For an existing SIMHub deployment, keep the current `/data` mount and USB configuration.** Add `./patches:/patches:ro` and the two Agent environment variables to the existing service. If `SIMHUB_NAS_OPTS` already has a value, append the two JVM options to it. Back up your data and Compose configuration before editing.
 
    ```yaml
    services:
      simhub:
-       image: ghcr.io/maow318/simhub-docker:1.1.4
+       image: simhubkit/simhub:2.0.0
        platform: linux/amd64
        pull_policy: missing
        restart: unless-stopped
@@ -38,7 +40,7 @@ An unofficial, experimental Java Agent that makes the active reader limit config
          SIMHUB_MAX_READERS: "4"
          SIMHUB_NAS_OPTS: >-
            --add-exports=java.base/jdk.internal.org.objectweb.asm=ALL-UNNAMED
-           -javaagent:/patches/simhub-reader-agent-1.1.4.jar
+           -javaagent:/patches/simhub-reader-agent-2.0.0.jar
    ```
 
 4. Recreate the service from the Compose directory or redeploy it in Synology Container Manager. If your existing service uses a different name, replace `simhub` in both commands.
@@ -56,11 +58,20 @@ Remove `SIMHUB_MAX_READERS` and this Agent's `-javaagent` and `--add-exports` op
 
 ## Build from source
 
-Run `sh build.sh 1.1.5` with JDK 21 to generate `build/simhub-reader-agent-1.1.5.jar`. Pass `1.1.4` to build the corresponding package. The build uses the JDK's internal ASM API.
+Run the following commands with JDK 21 to build both 2.0.0 JARs in `build/`. The build uses the JDK's internal ASM API.
+
+```sh
+sh build.sh 2.0.0
+sh build-call-allowlist.sh 2.0.0
+```
+
+Pass `1.1.4` or `1.1.5` to build those versions. Pass `1.1.6` to build the call allowlist agent for 1.1.6 and 1.1.7.
 
 ## Personal-number call allowlist
 
-Build the separate experimental call allowlist agent with `sh build-call-allowlist.sh 1.1.5` or pass `1.1.4` for that release. For a private deployment, enter up to three complete mainland Chinese mobile numbers in `SIMHUB_CALL_ALLOWLIST`, separated by commas. The agent initializes session state in the mounted data volume. Calls can be made one at a time without a daily limit. Signed mode accepts the number bound to its credential. The integration has passed simulated call-control and native class-loading tests. Live calls and carrier billing durations remain unverified. [Setup and compatibility notes (Chinese)](analysis-call-allowlist.md#10-114-独立-agent-接入)
+Add `-javaagent:/patches/simhub-call-allowlist-agent-2.0.0.jar` to `SIMHUB_NAS_OPTS` in the 2.0.0 example. For a private deployment, enter up to three complete mainland Chinese mobile numbers in `SIMHUB_CALL_ALLOWLIST`, separated by commas. The agent initializes session state in the mounted data volume. Calls can be made one at a time without a daily limit. Signed mode accepts the number bound to its credential. The 2.0.0 integration has passed simulated call-control and JVM class verification. Live calls and carrier billing durations on 2.0.0 remain unverified. [Setup and compatibility notes (Chinese)](analysis-call-allowlist.md#10-114-独立-agent-接入)
+
+After a NAS upgrade, the agent can reuse a verified adapter when the NAS dial, VoWiFi, IMS and SIP classes match. The message `compatible 1.1.6 adapter initialized` identifies the verified adapter used. Unmatched fingerprints leave the original call policy active.
 
 ## Acknowledgments
 

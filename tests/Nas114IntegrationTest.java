@@ -1,6 +1,7 @@
 package callpolicy;
 
 import java.lang.reflect.Proxy;
+import java.net.JarURLConnection;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -16,6 +17,7 @@ import java.util.UUID;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.jar.JarEntry;
+import java.util.jar.JarFile;
 import java.util.jar.JarOutputStream;
 
 import static callpolicy.CallPolicyTestSupport.*;
@@ -29,8 +31,16 @@ public final class Nas114IntegrationTest {
             switch (args[0]) {
                 case "--fixture" -> writeLaunchFixture(Path.of(args[1]));
                 case "--mismatch" -> writeMismatchedSample(Path.of(args[1]));
+                case "--repacked", "--changed-call-class" ->
+                        writeRepackedSample(Path.of(args[1]), "--changed-call-class".equals(args[0]));
                 case "--loaded", "--loaded-multiple" -> checkLoadedAgent(true,
-                        args.length > 1 && "1.1.5".equals(args[1]) ? NasRelease.V115 : NasRelease.V114,
+                        switch (args.length > 1 ? args[1] : "1.1.4") {
+                            case "1.1.4" -> NasRelease.V114;
+                            case "1.1.5" -> NasRelease.V115;
+                            case "1.1.6" -> NasRelease.V116;
+                            case "2.0.0" -> NasRelease.V200;
+                            default -> throw new IllegalArgumentException("unsupported NAS test version");
+                        },
                         "--loaded-multiple".equals(args[0]) ? List.of(EXAMPLE, OTHER_EXAMPLE, THIRD_EXAMPLE)
                                 : List.of(EXAMPLE));
                 case "--blocked" -> checkLoadedAgent(false, NasRelease.V114, List.of(EXAMPLE));
@@ -269,6 +279,36 @@ public final class Nas114IntegrationTest {
             require(source != null, "Native JVM sample unavailable");
             archive.putNextEntry(new JarEntry(entry));
             source.transferTo(archive);
+            archive.closeEntry();
+        }
+    }
+
+    private static void writeRepackedSample(Path path, boolean changeCallClass) throws Exception {
+        var resource = ClassLoader.getSystemResource(NasRelease.NAS_DIAL + ".class");
+        require(resource != null, "Native JVM sample unavailable");
+        var connection = (JarURLConnection) resource.openConnection();
+        Path source = Path.of(connection.getJarFileURL().toURI());
+        try (var original = new JarFile(source.toFile());
+             var archive = new JarOutputStream(Files.newOutputStream(path))) {
+            var entries = original.entries();
+            while (entries.hasMoreElements()) {
+                var entry = entries.nextElement();
+                archive.putNextEntry(new JarEntry(entry.getName()));
+                try (var input = original.getInputStream(entry)) {
+                    if (changeCallClass && entry.getName().equals("cc/forserein/simhub/nas/f.class")) {
+                        byte[] bytes = input.readAllBytes();
+                        String marker = "\000\006SimHub";
+                        int sourceName = new String(bytes, StandardCharsets.ISO_8859_1).lastIndexOf(marker);
+                        require(sourceName >= 0, "Missing SourceFile name in NAS call fixture");
+                        bytes[sourceName + marker.length() - 1] = 'x';
+                        archive.write(bytes);
+                    } else {
+                        input.transferTo(archive);
+                    }
+                }
+                archive.closeEntry();
+            }
+            archive.putNextEntry(new JarEntry("META-INF/agent-compatibility-fixture.txt"));
             archive.closeEntry();
         }
     }

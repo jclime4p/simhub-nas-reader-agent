@@ -4,8 +4,8 @@ set -eu
 cd "$(dirname "$0")"
 version=${1:-1.1.4}
 case "$version" in
-  1.1.4|1.1.5) ;;
-  *) printf '%s\n' 'Usage: sh build-call-allowlist.sh [1.1.4|1.1.5]' >&2; exit 2 ;;
+  1.1.4|1.1.5|1.1.6|2.0.0) ;;
+  *) printf '%s\n' 'Usage: sh build-call-allowlist.sh [1.1.4|1.1.5|1.1.6|2.0.0]' >&2; exit 2 ;;
 esac
 output="build/simhub-call-allowlist-agent-$version.jar"
 work=$(mktemp -d)

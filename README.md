@@ -1,6 +1,6 @@
 # SIMHub Reader Agent
 
-> 面向 SIMHub NAS 1.1.4 和 1.1.5 的非官方实验性 Java Agent，通过 Docker 环境变量配置活动读卡器数量。
+> 面向 SIMHub NAS 1.1.4–1.1.7 和 2.0.0 的非官方实验性 Java Agent，通过 Docker 环境变量配置活动读卡器数量。
 
 [English README](README_EN.md) · [技术分析（analysis.md）](analysis.md) · [测试报告（report.md）](report.md)
 
@@ -23,7 +23,7 @@ SIMHub NAS 是一款支持 USB CCID 读卡器等设备的 SIM 卡管理服务。
 
 | 项目 | 状态 |
 | --- | --- |
-| 上游版本 | SIMHub NAS 1.1.4 和 1.1.5（仅匹配已验证的类文件哈希） |
+| 上游版本 | SIMHub NAS 1.1.4–1.1.7 和 2.0.0（仅匹配已验证的类文件哈希） |
 | Java | OpenJDK 21（已验证） |
 | 部署方式 | Docker Compose / 群晖 Container Manager |
 | 自动化测试 | 2、4、8、16 容量及无效值回退均通过 |
@@ -35,8 +35,10 @@ SIMHub NAS 是一款支持 USB CCID 读卡器等设备的 SIM 卡管理服务。
 
 ### 1. 准备插件
 
-按现有 SIMHub NAS 版本下载对应的 Agent。GitHub 标签标识 Agent 的发行版本，JAR 文件名标识适配的 SIMHub NAS 版本。
+按现有 SIMHub NAS 版本构建或下载对应的 Agent。GitHub 标签标识 Agent 的发行版本，JAR 文件名标识其构建目标。
 
+- Docker 版 2.0.0 的 amd64 镜像为 `simhubkit/simhub:2.0.0`。参考下方的源码构建命令生成两个 2.0.0 Agent。[SIMHub 官方安装页](https://simhubkit.com/docker.html)
+- SIMHub NAS 1.1.6 和 Docker 版 1.1.7 的已验证 amd64 构建沿用 `simhub-reader-agent-1.1.5.jar`。白名单使用 `sh build-call-allowlist.sh 1.1.6` 构建。
 - SIMHub NAS 1.1.5 提供 `simhub-reader-agent-1.1.5.jar` 和 `simhub-call-allowlist-agent-1.1.5.jar`。[GitHub Release v1.1.0](https://github.com/jclime4p/simhub-nas-reader-agent/releases/tag/v1.1.0)
 - SIMHub NAS 1.1.4 可下载 `simhub-reader-agent-1.1.4.jar`。[GitHub Release v1.0.0](https://github.com/jclime4p/simhub-nas-reader-agent/releases/tag/v1.0.0)
 
@@ -50,14 +52,14 @@ mkdir -p patches
 
 ### 2. 修改 Compose 配置
 
-以下是适用于 x86-64 Linux 和群晖 NAS 的 1.1.4 示例，活动读卡器容量设为 4。部署 1.1.5 时使用对应的镜像标签和 Agent 文件名。`./data` 和 `./patches` 都相对于 Compose 文件所在的项目目录。
+以下是适用于 x86-64 Linux 和群晖 NAS 的 2.0.0 示例，活动读卡器容量设为 4。`./data` 和 `./patches` 都相对于 Compose 文件所在的项目目录。
 
 **已有 SIMHub 部署时，保留原有的 `/data` 挂载和 USB 配置。** 只需把 `./patches:/patches:ro` 和两个 Agent 环境变量加到现有服务。若 `SIMHUB_NAS_OPTS` 已有内容，将示例中的两个 JVM 参数追加到原有选项。修改前建议备份数据和 Compose 配置。
 
 ```yaml
 services:
   simhub:
-    image: ghcr.io/maow318/simhub-docker:1.1.4
+    image: simhubkit/simhub:2.0.0
     platform: linux/amd64
     pull_policy: missing
     restart: unless-stopped
@@ -73,7 +75,7 @@ services:
       SIMHUB_MAX_READERS: "4"
       SIMHUB_NAS_OPTS: >-
         --add-exports=java.base/jdk.internal.org.objectweb.asm=ALL-UNNAMED
-        -javaagent:/patches/simhub-reader-agent-1.1.4.jar
+        -javaagent:/patches/simhub-reader-agent-2.0.0.jar
 ```
 
 `SIMHUB_MAX_READERS` 设置 Agent 的筛选容量。上游启动脚本通过 `SIMHUB_NAS_OPTS` 传入 JVM 参数，分别开放 Agent 所用的 JDK 内部 ASM 包和加载 Agent。
@@ -124,9 +126,11 @@ docker compose logs --no-log-prefix simhub 2>&1 | grep -F '[simhub-reader-agent]
 
 ## 个人号码呼叫白名单
 
-独立的白名单 Agent 为指定的 SIMHub NAS 1.1.4 和 1.1.5 样本提供实验性个人号码外呼白名单。默认关闭。自用时在 Compose 的 `SIMHUB_CALL_ALLOWLIST` 填入最多三个完整的大陆手机号码，用英文逗号分隔。每日次数不限，同一时间只允许一通白名单呼叫，接通后默认 60 秒请求挂断。白名单 Agent 与读卡器 Agent 可独立构建或同时加载。
+独立的白名单 Agent 为指定的 SIMHub NAS 1.1.4–1.1.7 和 2.0.0 样本提供实验性个人号码外呼白名单。默认关闭。自用时在 Compose 的 `SIMHUB_CALL_ALLOWLIST` 填入最多三个完整的大陆手机号码，用英文逗号分隔。每日次数不限，同一时间只允许一通白名单呼叫，接通后默认 60 秒请求挂断。白名单 Agent 与读卡器 Agent 可独立构建或同时加载。
 
-使用 JDK 21 运行 `sh build-call-allowlist.sh 1.1.5`，构建 1.1.4 时将版本参数改为 `1.1.4`。自用模式首次启动时在数据卷中创建会话记录，签名凭证配置仍适用。关闭功能可将 `SIMHUB_CALL_ALLOWLIST_ENABLED` 设为 `false`，再按现有 Compose 流程重建容器。若日志显示初始化失败，检查 JAR 指纹、数据卷权限及 Java 启动参数。真实通话和运营商计费时长尚未验证。[构建、配置及回退](analysis-call-allowlist.md#10-114-独立-agent-接入) · [安全说明](SECURITY.md)
+在 2.0.0 的 Compose 示例中，把 `-javaagent:/patches/simhub-call-allowlist-agent-2.0.0.jar` 加入 `SIMHUB_NAS_OPTS`。自用模式首次启动时在数据卷中创建会话记录，签名凭证配置仍适用。关闭功能可将 `SIMHUB_CALL_ALLOWLIST_ENABLED` 设为 `false`，再按现有 Compose 流程重建容器。若日志显示初始化失败，检查 JAR 指纹、数据卷权限及 Java 启动参数。2.0.0 已通过模拟拨号和 JVM 类校验，实机通话和计费时长待验证。[构建、配置及回退](analysis-call-allowlist.md#10-114-独立-agent-接入) · [安全说明](SECURITY.md)
+
+升级 NAS 后可先沿用现有 Agent。整包 SHA-256 变化时，Agent 会核对 NAS 拨号、VoWiFi、IMS 和 SIP 相关类的指纹。日志出现 `compatible 1.1.6 adapter initialized` 表示新版应用匹配已验证的 1.1.6 通话实现。指纹不匹配时，SIMHub 继续执行原有呼叫策略。
 
 ## 回退方法
 
@@ -139,10 +143,11 @@ docker compose logs --no-log-prefix simhub 2>&1 | grep -F '[simhub-reader-agent]
 在安装 JDK 21 的环境中运行：
 
 ```bash
-sh build.sh 1.1.5
+sh build.sh 2.0.0
+sh build-call-allowlist.sh 2.0.0
 ```
 
-此命令生成 `build/simhub-reader-agent-1.1.5.jar`。构建 1.1.4 时将版本参数设为 `1.1.4`。
+两个 JAR 生成在 `build/`。构建 1.1.4 或 1.1.5 时传入对应的版本。构建 1.1.6 和 1.1.7 的白名单 Agent 时传入 `1.1.6`。
 
 源码使用 JDK 内部 ASM API，不需要额外下载 ASM 依赖，但此 API 不属于稳定的公共 Java API，不能假定未来的 JDK 版本仍兼容。
 
@@ -167,7 +172,7 @@ sh build.sh 1.1.5
 
 提交 Issue 时建议提供上游镜像版本、Java 版本、读卡器型号、设置数量、实际活动数量及脱敏后的 Agent 日志。请勿上传手机号、IMSI、ICCID、短信内容、授权信息、数据库、密钥或 TLS 证书私钥。
 
-本项目适配已验证的 1.1.4 和 1.1.5 构建。升级 SIMHub NAS 前请核对新版指纹和 Agent 兼容性。真实硬件容量和持续在线能力需在目标环境验证。
+升级 SIMHub NAS 前请核对新版指纹和 Agent 兼容性。真实硬件容量和持续在线能力需在目标环境验证。
 
 上游项目：[maow318/simhub-docker](https://github.com/maow318/simhub-docker)。独立插件源码的开源许可由本仓库维护者明确选择；上游软件仍适用其自身许可。本仓库不声明拥有上游软件的版权或再分发权。
 

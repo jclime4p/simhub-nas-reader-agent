@@ -2,13 +2,16 @@ import java.lang.instrument.*;
 import java.security.*;
 import java.util.HexFormat;
 import java.util.Map;
+import java.util.Set;
 import jdk.internal.org.objectweb.asm.*;
 
 /** Experimental capacity configuration for verified SimHub NAS releases. */
 public final class SimHubReaderAgent {
-    private static final Map<String, String> TARGET_HASHES = Map.of(
-            "cc/forserein/simhub/nas/m", "c9edef650c4df1ec966a5c07c05ec844f44a16754df0b9c8f02aef929aee12bc", // 1.1.4
-            "cc/forserein/simhub/nas/n", "b3045e29b2dde1ef96dc1a6d5ae2a4c0d9a48f71dd997eeaa95b5042f972c67c"); // 1.1.5
+    private static final Map<String, Set<String>> TARGET_HASHES = Map.of(
+            "cc/forserein/simhub/nas/m", Set.of("c9edef650c4df1ec966a5c07c05ec844f44a16754df0b9c8f02aef929aee12bc"), // 1.1.4
+            "cc/forserein/simhub/nas/n", Set.of(
+                    "b3045e29b2dde1ef96dc1a6d5ae2a4c0d9a48f71dd997eeaa95b5042f972c67c", // 1.1.5–1.1.7
+                    "b4bf77a4d11e926dffe681adffdcd429e58f480c530ece0e66399aa13a8d2cd6")); // 2.0.0
     private static final String DESC = "(Ljava/util/Collection;Ljava/util/Collection;)Ljava/util/List;";
     public static void premain(String args, Instrumentation instrumentation) {
         String value = System.getenv("SIMHUB_MAX_READERS");
@@ -29,11 +32,11 @@ public final class SimHubReaderAgent {
             @Override public byte[] transform(ClassLoader loader, String name, Class<?> type,
                 ProtectionDomain domain, byte[] bytes) {
                 if (name == null) return null;
-                String expected = TARGET_HASHES.get(name);
+                Set<String> expected = TARGET_HASHES.get(name);
                 if (expected == null) return null;
                 try {
                     String actual = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
-                    if (!expected.equals(actual)) {
+                    if (!expected.contains(actual)) {
                         System.err.println("[simhub-reader-agent] Skipping class with an unexpected hash: " + name);
                         return null;
                     }
