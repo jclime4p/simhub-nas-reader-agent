@@ -9,6 +9,7 @@ import java.security.KeyPairGenerator;
 import java.security.Signature;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
@@ -39,6 +40,7 @@ public final class Nas114IntegrationTest {
                             case "1.1.5" -> NasRelease.V115;
                             case "1.1.6" -> NasRelease.V116;
                             case "2.0.0" -> NasRelease.V200;
+                            case "2.0.2" -> NasRelease.V202;
                             default -> throw new IllegalArgumentException("unsupported NAS test version");
                         },
                         "--loaded-multiple".equals(args[0]) ? List.of(EXAMPLE, OTHER_EXAMPLE, THIRD_EXAMPLE)
@@ -221,11 +223,20 @@ public final class Nas114IntegrationTest {
                                             Object request, Object response) throws Exception {
         Class<?> engine = Class.forName(release.sipEngineClass("P").replace('/', '.'), false, loader);
         Class<?> config = Class.forName(release.sipEngineClass("N").replace('/', '.'), false, loader);
-        Object settings = config.getConstructor(String.class, int.class, String.class, String.class,
+        Class<?>[] parameterTypes = {String.class, int.class, String.class, String.class,
                 String.class, String.class, List.class, List.class, List.class, boolean.class,
-                boolean.class, boolean.class, boolean.class, List.class, boolean.class, boolean.class)
-                .newInstance("127.0.0.1", 5060, "host.invalid", "fixture", "host.invalid", "fixture",
-                        List.of(), List.of(), List.of(), false, false, false, false, List.of(), false, false);
+                boolean.class, boolean.class, boolean.class, List.class, boolean.class, boolean.class};
+        Object[] arguments = {"127.0.0.1", 5060, "host.invalid", "fixture", "host.invalid", "fixture",
+                List.of(), List.of(), List.of(), false, false, false, false, List.of(), false, false};
+        if (release == NasRelease.V202) {
+            // The two new optional configuration values both default to null.
+            int originalLength = parameterTypes.length;
+            parameterTypes = Arrays.copyOf(parameterTypes, originalLength + 2);
+            parameterTypes[originalLength] = String.class;
+            parameterTypes[originalLength + 1] = Class.forName(config.getName() + "$a", false, loader);
+            arguments = Arrays.copyOf(arguments, parameterTypes.length);
+        }
+        Object settings = config.getConstructor(parameterTypes).newInstance(arguments);
         Class<?> function1 = Class.forName("kotlin.jvm.functions.Function1", false, loader);
         Class<?> function2 = Class.forName("kotlin.jvm.functions.Function2", false, loader);
         var rejectMedia = (java.lang.reflect.InvocationHandler) (proxy, method, args) -> {

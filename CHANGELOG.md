@@ -2,6 +2,7 @@
 
 ## 未发布
 
+- 适配 Docker 版 SIMHub 2.0.2（amd64）。读卡器 Agent 保留活动设备和本地读卡器的优先顺序，白名单 Agent 支持新版通话类。两个 Agent 已在同一 JVM 中通过模拟测试。
 - 支持 Docker 版 SIMHub 2.0.0 的读卡器 Agent 和白名单 Agent，已通过 amd64 样本的自动化测试。
 - 为白名单 Agent 添加 SIMHub NAS 1.1.6 的 amd64 应用指纹。该构建沿用现有的 1.1.5 读卡器 Agent。
 - SIMHub 应用 JAR 指纹变化时，白名单 Agent 可通过核对通话相关类指纹复用已验证的适配。Docker 版 1.1.7 已验证可复用 1.1.6 的白名单适配和 1.1.5 的读卡器 Agent。

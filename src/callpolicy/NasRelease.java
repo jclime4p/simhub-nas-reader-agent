@@ -46,20 +46,29 @@ record NasRelease(String version, String fingerprint, String sipEnginePackage, S
             V116.sipDialHash(), V116.clientHash(), V116.voWifiPackage(),
             "ed90724968b1c040939484afcc393ecc337b382750797c694ca68673126f07d2");
 
+    static final NasRelease V202 = new NasRelease("2.0.2",
+            "c41334df8dd165502b3ca2b5cb5208ca350fb4eb153f46e851a4d84739fc52eb", "s/n", "s/s",
+            "9ee20d5456238d9eadd710fb39d39d46a778194d7bbd8978f329bcf5ec7e74bd",
+            "537b0991250d32fb98f35a13de75c9f586c3dcec4f83ced695112c0b7c3d43de",
+            "ee545c8c7bb95847e3761ea6a61b76dbcfbe54fa5ed5191fb5effde38147087f", "s/k",
+            "d59ccb969cce539a0646365bb863c731c464b4e1dd782abd3418ecbda4e2ad0c");
+
     static NasRelease forFingerprint(String fingerprint) {
         if (V114.fingerprint().equals(fingerprint)) return V114;
         if (V115.fingerprint().equals(fingerprint)) return V115;
         if (V116.fingerprint().equals(fingerprint)) return V116;
         if (V200.fingerprint().equals(fingerprint)) return V200;
+        if (V202.fingerprint().equals(fingerprint)) return V202;
         return null;
     }
 
     static NasRelease forCompatibleClasses(Path app, ClassLoader loader)
             throws IOException, URISyntaxException, NoSuchAlgorithmException {
         try (var jar = new JarFile(app.toFile(), true, JarFile.OPEN_READ, JarFile.runtimeVersion())) {
-            String currentClasses = V200.fingerprintCallClasses(jar, app, loader);
-            if (V200.callClassesHash.equals(currentClasses)) return V200;
-            if (V116.callClassesHash.equals(currentClasses)) return V116;
+            if (V202.callClassesHash.equals(V202.fingerprintCallClasses(jar, app, loader))) return V202;
+            String sharedPackageClasses = V200.fingerprintCallClasses(jar, app, loader);
+            if (V200.callClassesHash.equals(sharedPackageClasses)) return V200;
+            if (V116.callClassesHash.equals(sharedPackageClasses)) return V116;
             if (V114.callClassesHash.equals(V114.fingerprintCallClasses(jar, app, loader))) return V114;
             return null;
         }

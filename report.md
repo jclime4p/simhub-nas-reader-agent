@@ -1,8 +1,8 @@
-# 验证报告：SIMHub Reader Agent for 1.1.4
+# SIMHub Reader Agent 与个人号码白名单验证报告
 
-**报告日期：2026-11-28**
+最新记录见 [SIMHub NAS 2.0.2](#9-simhub-nas-202)。第 1–8 节保留 1.1.4 的测试和实机反馈。
 
-**状态：目标方法自动化测试通过；项目发起者反馈实机部署成功；完整硬件并发验证尚未完成。**
+**1.1.4 初次验证于 2026-11-28 完成。** 目标方法自动化测试通过，项目发起者反馈实机部署成功。完整硬件并发验证尚未完成。
 
 ## 1. 验证目标与环境
 
@@ -157,3 +157,33 @@ done
 修复后，JDK 21 在 `-Xverify:all` 下成功链接原始 SIP 引擎和全部目标方法。原生测试分别把合成 SIP 请求及响应交给两条新包装路径，并核对原生引擎结果。离线策略、自用和签名模式、指纹回退均复测通过。同时启用两个 Agent 时，容量 16 的五个合成设备断言通过。本地测试未连接 SIM 或发起真实通话。
 
 随后用户报告在群晖上使用 VOXI 拨打并接通配置的白名单号码。该反馈确认了实机接通，尚缺通话时限、双方断开时间及运营商计费记录。
+
+## 9. SIMHub NAS 2.0.2
+
+2026-12-19 使用 `simhubkit/simhub:2.0.2` 的 `linux/amd64` 应用 JAR 和依赖，在 OpenJDK 21 下运行离线测试和 JVM 类校验。测试未连接物理读卡器或 SIM 卡，尚未验证运营商实拨、挂断时间和计费。
+
+| 场景 | 结果 |
+| --- | --- |
+| 原有 2.0.0 Agent | 配置 16 时仍只能选中 2 个读卡器。通话相关类指纹不匹配，白名单未启用 |
+| 2.0.2 读卡器 Agent | 容量 2、3、4、8、16 均符合预期。输入 17 或非数字时保留默认容量 2 |
+| 设备排序 | 优先保留可用的活动设备，补位时本地读卡器优先于远程读卡器 |
+| 2.0.2 白名单 Agent | 自用和签名模式均通过。重新打包后可复用适配器，通话类变化时回退到原呼叫策略 |
+| 同一 JVM 加载两个 Agent | `-Xverify:all` 校验通过。能选中 16 个模拟读卡器，3 个白名单号码依次通过模拟审批，名单外号码沿用原呼叫策略 |
+
+### 复现单项测试
+
+在仓库根目录使用 JDK 21 运行以下命令。将 `NAS_LIB` 设为本地提取的 2.0.2 应用及依赖 JAR 所在目录。
+
+```sh
+export NAS_LIB=/path/to/simhub-nas/lib
+sh build.sh 2.0.2
+mkdir -p build/tests
+javac -d build/tests tests/SelectionTest.java
+SIMHUB_MAX_READERS=16 java -Xverify:all \
+  --add-exports=java.base/jdk.internal.org.objectweb.asm=ALL-UNNAMED \
+  -javaagent:build/simhub-reader-agent-2.0.2.jar \
+  -cp "build/tests:$NAS_LIB/*" SelectionTest 16 cc.forserein.simhub.nas.n --local-first
+
+SIMHUB_TEST_NATIVE_CLASSPATH="$NAS_LIB/*" SIMHUB_TEST_NAS_VERSION=2.0.2 \
+  sh tests/run-call-allowlist.sh
+```

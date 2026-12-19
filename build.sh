@@ -3,8 +3,8 @@ set -eu
 cd "$(dirname "$0")"
 version=${1:-1.1.4}
 case "$version" in
-  1.1.4|1.1.5|2.0.0) ;;
-  *) printf '%s\n' 'Usage: sh build.sh [1.1.4|1.1.5|2.0.0]' >&2; exit 2 ;;
+  1.1.4|1.1.5|2.0.0|2.0.2) ;;
+  *) printf '%s\n' 'Usage: sh build.sh [1.1.4|1.1.5|2.0.0|2.0.2]' >&2; exit 2 ;;
 esac
 output="build/simhub-reader-agent-$version.jar"
 mkdir -p build/classes
